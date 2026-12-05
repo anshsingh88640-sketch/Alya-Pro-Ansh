@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Alya AI</string>
+    <string name="accessibility_service_description">Alya AI Screen Reader aur Phone Auto-Pilot control service (WhatsApp, Apps, Navigation aur Screen Awareness ke liye).</string>
+</resources>
