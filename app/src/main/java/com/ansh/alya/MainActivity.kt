@@ -498,4 +498,206 @@ class MainActivity : AppCompatActivity() {
             "OPEN_APP", "WHATSAPP_SEND", "CLICK_TEXT", "SCROLL_DOWN", "SCROLL_UP", "BACK", "HOME" -> {
                 MayaAccessibilityService.instance?.executeAction(
                     reply.action,
-                    reply.targe
+                    reply.target,
+                    reply.extra
+                ) {
+                    val backIntent = Intent(this, MainActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    }
+                    startActivity(backIntent)
+                }
+            }
+        }
+    }
+
+    private fun openProfileAndVaultDialog() {
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(44, 32, 44, 24)
+        }
+
+        val gemInput = EditText(this).apply {
+            hint = "Gemini API Keys (comma ya new line se 5+ keys daalo)"
+            setText(AlyaBrain.getPrefs(this@MainActivity).getString("gemini_keys", ""))
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        val groqInput = EditText(this).apply {
+            hint = "Groq API Keys (backup fast keys)"
+            setText(AlyaBrain.getPrefs(this@MainActivity).getString("groq_keys", ""))
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+        val skillsInput = EditText(this).apply {
+            hint = "Self-Evolution Rules (Alya ko naye rules/habits sikhao)"
+            setText(AlyaBrain.getCustomSkills(this@MainActivity))
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        }
+
+        val avatarBtn = Button(this).apply {
+            text = "🖼️ Gallery Se Anime Girl Photo Lagao"
+            setOnClickListener { pickAvatarLauncher.launch(arrayOf("image/*")) }
+        }
+        val voiceBtn = Button(this).apply {
+            text = "🎙️ Alya Ki Voice Change Karo"
+            setOnClickListener { openVoicePickerDialog() }
+        }
+        val overlayBtn = Button(this).apply {
+            text = "🌈 Rainbow Border & Overlay Permission ON Karo"
+            setOnClickListener {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            }
+        }
+        val accessBtn = Button(this).apply {
+            text = "🤖 Screen Reader & Auto-Pilot (Accessibility) ON Karo"
+            setOnClickListener {
+                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            }
+        }
+
+        layout.addView(TextView(this).apply { text = "Owner: Ansh • Multi-API & Avatar Vault"; typeface = Typeface.DEFAULT_BOLD })
+        layout.addView(gemInput)
+        layout.addView(groqInput)
+        layout.addView(skillsInput)
+        layout.addView(avatarBtn)
+        layout.addView(voiceBtn)
+        layout.addView(overlayBtn)
+        layout.addView(accessBtn)
+
+        val scroll = ScrollView(this).apply { addView(layout) }
+
+        AlertDialog.Builder(this)
+            .setTitle("👤 Alya Profile & Vault")
+            .setView(scroll)
+            .setPositiveButton("Save All") { _, _ ->
+                AlyaBrain.saveApiKeys(this, gemInput.text.toString(), groqInput.text.toString())
+                AlyaBrain.saveCustomSkills(this, skillsInput.text.toString())
+                startService(Intent(this, FloatingOrbService::class.java))
+                Toast.makeText(this, "Saari keys aur rules save ho gaye, Ansh!", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun openVoicePickerDialog() {
+        val voices = voiceEngine.getAvailableIndianVoices()
+        if (voices.isEmpty()) {
+            Toast.makeText(this, "Offline Indian voices abhi load ho rahi hain", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val names = voices.mapIndexed { idx, v -> "Voice ${idx + 1} (${v.locale.displayLanguage} - ${v.name.takeLast(10)})" }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("🎙️ Pasandida Voice Chuno")
+            .setItems(names) { _, which ->
+                voiceEngine.setVoiceByName(voices[which].name)
+                voiceEngine.speak("Ansh, ab meri nayi awaaz kaisi lag rahi hai?")
+            }
+            .show()
+    }
+
+    private fun openAddMemoryDialog() {
+        val edit = EditText(this).apply { hint = "Kya yaad rakhna hai? (e.g. Mera test kal 5 baje hai)" }
+        AlertDialog.Builder(this)
+            .setTitle("✏️ Yaad Save Karo")
+            .setView(edit)
+            .setPositiveButton("Save") { _, _ ->
+                val txt = edit.text.toString().trim()
+                if (txt.isNotEmpty()) {
+                    AlyaBrain.addMemory(this, txt)
+                    Toast.makeText(this, "Yaad rakh liya, Ansh!", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun openMemoriesViewerDialog() {
+        val list = AlyaBrain.getMemories(this)
+        val body = if (list.isEmpty()) "Abhi koi khaas yaad save nahi hai. Kisi bhi baat me 'yaad rakhna' bolo!" else list.joinToString("\n\n")
+        AlertDialog.Builder(this)
+            .setTitle("🕒 Alya Ki Yaadein (Memory Vault)")
+            .setMessage(body)
+            .setPositiveButton("+ Add New") { _, _ -> openAddMemoryDialog() }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun makeQuickPill(label: String, onClick: () -> Unit): TextView {
+        return TextView(this).apply {
+            text = label
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.parseColor("#1E293B"))
+            setPadding(28, 16, 28, 16)
+            background = glassCardDrawable("#CCFFFFFF", 40f)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                marginStart = 8
+                marginEnd = 8
+            }
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun makeInfoCard(header: String, mainVal: String, subVal: String): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = glassCardDrawable("#B3FFFFFF", 28f)
+            setPadding(22, 20, 22, 20)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = 8
+            }
+            addView(TextView(this@MainActivity).apply {
+                text = header
+                textSize = 12f
+                setTextColor(Color.parseColor("#64748B"))
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = mainVal
+                textSize = 16f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor("#0F172A"))
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = subVal
+                textSize = 12f
+                setTextColor(Color.parseColor("#475569"))
+            })
+        }
+    }
+
+    private fun makeNavTab(icon: String, label: String, onClick: () -> Unit): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            addView(TextView(this@MainActivity).apply {
+                text = icon
+                textSize = 18f
+                gravity = Gravity.CENTER
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = label
+                textSize = 11f
+                setTextColor(Color.parseColor("#334155"))
+                gravity = Gravity.CENTER
+            })
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun glassCardDrawable(hexColor: String, radius: Float): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(Color.parseColor(hexColor))
+            cornerRadius = radius
+            setStroke(2, Color.parseColor("#80FFFFFF"))
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        proactiveHandler.removeCallbacks(proactiveRunnable)
+        voiceEngine.destroy()
+    }
+}
+
+    
