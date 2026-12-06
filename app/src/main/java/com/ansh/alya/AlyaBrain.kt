@@ -70,9 +70,6 @@ class AlyaBrain(private val context: Context) {
         fun getPrefs(context: Context): SharedPreferences =
             context.getSharedPreferences("alya_prefs", Context.MODE_PRIVATE)
 
-        // =========================================================
-        // 1. MULTI-PROVIDER SMART KEY VAULT (5 Gemini + 2 Groq + OR + HF)
-        // =========================================================
         fun saveAllMixedKeys(context: Context, rawBlob: String): String {
             val tokens = rawBlob.split(Regex("[\\s,;\\n\\r]+"))
                 .map { it.trim() }
@@ -119,9 +116,6 @@ class AlyaBrain(private val context: Context) {
                 .map { it.trim() }
                 .filter { it.isNotBlank() }
 
-        // =========================================================
-        // 2. LIVE API KEY HEALTH TESTER (Checks All 4 Providers)
-        // =========================================================
         suspend fun testAllKeysSummary(context: Context): String = withContext(Dispatchers.IO) {
             val gKeys = getKeyList(context, "gemini_keys")
             val qKeys = getKeyList(context, "groq_keys")
@@ -129,31 +123,20 @@ class AlyaBrain(private val context: Context) {
             val hfKeys = getKeyList(context, "hf_keys")
 
             var gOk = 0
-            for (k in gKeys) {
-                if (callGemini(k, "You are a tester.", "Say OK") != null) gOk++
-            }
+            for (k in gKeys) if (callGemini(k, "Tester", "Say OK") != null) gOk++
 
             var qOk = 0
-            for (k in qKeys) {
-                if (callGroq(k, "Say OK", "ping") != null) qOk++
-            }
+            for (k in qKeys) if (callOpenAiStyle("https://api.groq.com/openai/v1/chat/completions", k, "llama-3.3-70b-versatile", "Say OK", "ping") != null) qOk++
 
             var orOk = 0
-            for (k in orKeys) {
-                if (callOpenRouter(k, "Say OK", "ping") != null) orOk++
-            }
+            for (k in orKeys) if (callOpenAiStyle("https://openrouter.ai/api/v1/chat/completions", k, "meta-llama/llama-3.3-70b-instruct:free", "Say OK", "ping") != null) orOk++
 
             var hfOk = 0
-            for (k in hfKeys) {
-                if (callHuggingFace(k, "Say OK", "ping") != null) hfOk++
-            }
+            for (k in hfKeys) if (callOpenAiStyle("https://router.huggingface.co/v1/chat/completions", k, "Qwen/Qwen2.5-72B-Instruct", "Say OK", "ping") != null) hfOk++
 
             "Active Keys -> Gemini: $gOk/${gKeys.size} | Groq: $qOk/${qKeys.size} | OpenRouter: $orOk/${orKeys.size} | HuggingFace: $hfOk/${hfKeys.size}"
         }
 
-        // =========================================================
-        // 3. PERSISTENT AUTO-MEMORY & AFFECTION ENGINE
-        // =========================================================
         fun addMemory(context: Context, fact: String) {
             val clean = fact.trim()
             if (clean.length < 4) return
@@ -181,9 +164,6 @@ class AlyaBrain(private val context: Context) {
             getPrefs(context).edit().putInt("affection_level", next).apply()
         }
 
-        // =========================================================
-        // 4. GROQ WHISPER-LARGE-V3 SPEECH-TO-TEXT
-        // =========================================================
         suspend fun transcribeWithGroqWhisper(context: Context, audioFile: File): String? =
             withContext(Dispatchers.IO) {
                 val qKeys = getKeyList(context, "groq_keys")
@@ -194,11 +174,7 @@ class AlyaBrain(private val context: Context) {
                     try {
                         val body = MultipartBody.Builder()
                             .setType(MultipartBody.FORM)
-                            .addFormDataPart(
-                                "file",
-                                audioFile.name,
-                                audioFile.asRequestBody("audio/m4a".toMediaType())
-                            )
+                            .addFormDataPart("file", audioFile.name, audioFile.asRequestBody("audio/m4a".toMediaType()))
                             .addFormDataPart("model", "whisper-large-v3")
                             .addFormDataPart("prompt", "Hinglish conversation with Alya AI in Hindi and English.")
                             .build()
@@ -223,9 +199,6 @@ class AlyaBrain(private val context: Context) {
                 null
             }
 
-        // =========================================================
-        // 5. GROQ LLAMA-3.2 VISION ANALYZER
-        // =========================================================
         suspend fun analyzeImageWithVision(
             context: Context,
             bitmap: Bitmap,
@@ -259,11 +232,7 @@ class AlyaBrain(private val context: Context) {
                     client.newCall(req).execute().use { resp ->
                         if (resp.isSuccessful) {
                             val json = JSONObject(resp.body?.string() ?: return@use)
-                            val reply = json.getJSONArray("choices")
-                                .getJSONObject(0)
-                                .getJSONObject("message")
-                                .getString("content")
-                                .trim()
+                            val reply = json.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content").trim()
                             if (reply.isNotBlank()) return@withContext reply
                         }
                     }
@@ -273,9 +242,6 @@ class AlyaBrain(private val context: Context) {
             "Vision server busy hai, offline OCR scan try karo Ansh!"
         }
 
-        // =========================================================
-        // 6. MAIN 4-LAYER UNLIMITED BRAIN (Gemini -> Groq -> OpenRouter -> HF)
-        // =========================================================
         suspend fun askAlya(
             context: Context,
             userMsg: String,
@@ -320,27 +286,23 @@ PERSONALITY & RULES:
             var rawReply: String? = null
             var providerName = "Offline"
 
-            // Layer 1: 5 Google Gemini Keys
             val gKeys = getKeyList(context, "gemini_keys")
-            if (gKeys.isNotEmpty()) {
-                for (i in gKeys.indices) {
-                    val idx = (geminiIndex + i) % gKeys.size
-                    val res = callGemini(gKeys[idx], sysPrompt, effectiveMsg)
-                    if (res != null) {
-                        geminiIndex = (idx + 1) % gKeys.size
-                        rawReply = res
-                        providerName = "Gemini #${idx + 1}"
-                        break
-                    }
+            for (i in gKeys.indices) {
+                val idx = (geminiIndex + i) % gKeys.size
+                val res = callGemini(gKeys[idx], sysPrompt, effectiveMsg)
+                if (res != null) {
+                    geminiIndex = (idx + 1) % gKeys.size
+                    rawReply = res
+                    providerName = "Gemini #${idx + 1}"
+                    break
                 }
             }
 
-            // Layer 2: 2 Groq Keys (Llama-3.3-70B)
             if (rawReply == null) {
                 val qKeys = getKeyList(context, "groq_keys")
                 for (i in qKeys.indices) {
                     val idx = (groqIndex + i) % qKeys.size
-                    val res = callGroq(qKeys[idx], sysPrompt, effectiveMsg)
+                    val res = callOpenAiStyle("https://api.groq.com/openai/v1/chat/completions", qKeys[idx], "llama-3.3-70b-versatile", sysPrompt, effectiveMsg)
                     if (res != null) {
                         groqIndex = (idx + 1) % qKeys.size
                         rawReply = res
@@ -350,12 +312,11 @@ PERSONALITY & RULES:
                 }
             }
 
-            // Layer 3: OpenRouter Free Model
             if (rawReply == null) {
                 val orKeys = getKeyList(context, "openrouter_keys")
                 for (i in orKeys.indices) {
                     val idx = (openRouterIndex + i) % orKeys.size
-                    val res = callOpenRouter(orKeys[idx], sysPrompt, effectiveMsg)
+                    val res = callOpenAiStyle("https://openrouter.ai/api/v1/chat/completions", orKeys[idx], "meta-llama/llama-3.3-70b-instruct:free", sysPrompt, effectiveMsg)
                     if (res != null) {
                         openRouterIndex = (idx + 1) % orKeys.size
                         rawReply = res
@@ -365,12 +326,11 @@ PERSONALITY & RULES:
                 }
             }
 
-            // Layer 4: Hugging Face Router
             if (rawReply == null) {
                 val hfKeys = getKeyList(context, "hf_keys")
                 for (i in hfKeys.indices) {
                     val idx = (hfIndex + i) % hfKeys.size
-                    val res = callHuggingFace(hfKeys[idx], sysPrompt, effectiveMsg)
+                    val res = callOpenAiStyle("https://router.huggingface.co/v1/chat/completions", hfKeys[idx], "Qwen/Qwen2.5-72B-Instruct", sysPrompt, effectiveMsg)
                     if (res != null) {
                         hfIndex = (idx + 1) % hfKeys.size
                         rawReply = res
@@ -400,19 +360,10 @@ PERSONALITY & RULES:
             return try {
                 val contents = JSONArray().apply {
                     chatHistory.takeLast(6).forEach { (role, txt) ->
-                        put(
-                            JSONObject()
-                                .put("role", if (role == "model") "model" else "user")
-                                .put("parts", JSONArray().put(JSONObject().put("text", txt)))
-                        )
+                        put(JSONObject().put("role", if (role == "model") "model" else "user").put("parts", JSONArray().put(JSONObject().put("text", txt))))
                     }
-                    put(
-                        JSONObject()
-                            .put("role", "user")
-                            .put("parts", JSONArray().put(JSONObject().put("text", userMsg)))
-                    )
+                    put(JSONObject().put("role", "user").put("parts", JSONArray().put(JSONObject().put("text", userMsg))))
                 }
-
                 val bodyJson = JSONObject()
                     .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", sysPrompt))))
                     .put("contents", contents)
@@ -426,8 +377,38 @@ PERSONALITY & RULES:
                 client.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) return null
                     val json = JSONObject(resp.body?.string() ?: return null)
-                    json.getJSONArray("candidates")
-                        .getJSONObject(0)
-                        .getJSONObject("content")
-                        .getJSONArray("parts")
-              
+                    json.getJSONArray("candidates").getJSONObject(0).getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+        private fun callOpenAiStyle(endpoint: String, apiKey: String, model: String, sysPrompt: String, userMsg: String): String? {
+            return try {
+                val messages = JSONArray().apply {
+                    put(JSONObject().put("role", "system").put("content", sysPrompt))
+                    chatHistory.takeLast(6).forEach { (role, txt) ->
+                        put(JSONObject().put("role", if (role == "model") "assistant" else "user").put("content", txt))
+                    }
+                    put(JSONObject().put("role", "user").put("content", userMsg))
+                }
+                val bodyJson = JSONObject()
+                    .put("model", model)
+                    .put("messages", messages)
+                    .put("temperature", 0.85)
+                    .put("max_tokens", 450)
+
+                val req = Request.Builder()
+                    .url(endpoint)
+                    .addHeader("Authorization", "Bearer $apiKey")
+                    .addHeader("HTTP-Referer", "https://github.com/anshsingh88640-sketch/Alya-Pro-Ansh")
+                    .post(bodyJson.toString().toRequestBody("application/json".toMediaType()))
+                    .build()
+
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return null
+                    val json = JSONObject(resp.body?.string() ?: return null)
+                    json.getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content")
+                }
+          
