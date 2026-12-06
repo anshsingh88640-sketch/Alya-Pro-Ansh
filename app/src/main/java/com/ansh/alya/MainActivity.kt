@@ -99,7 +99,6 @@ class MainActivity : AppCompatActivity() {
         val savedUri = AlyaBrain.getPrefs(this).getString("custom_avatar_uri", null)
         avatarView.setCustomAvatarUri(savedUri)
 
-        // Fetch Live Patna Weather on startup
         lifecycleScope.launch {
             val w = publicTools.getLiveWeather("Patna")
             val tempMatch = Regex("([0-9.]+)\\s*degree").find(w)?.groupValues?.getOrNull(1)
@@ -179,7 +178,6 @@ class MainActivity : AppCompatActivity() {
             setPadding(36, 40, 36, 24)
         }
 
-        // 1. TOP BAR
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -211,7 +209,6 @@ class MainActivity : AppCompatActivity() {
         topBar.addView(profileBtn)
         mainContainer.addView(topBar)
 
-        // 2. GREETING + LIVE STATUS + OWNER BADGE
         val greetRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -222,13 +219,12 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        val greetPrefix = when {
-            hour < 12 -> "Good morning, Ansh"
-            hour < 17 -> "Good afternoon, Ansh"
-            else -> "Good evening, Ansh"
-        }
         greetingText = TextView(this).apply {
-            text = greetPrefix
+            text = when {
+                hour < 12 -> "Good morning, Ansh"
+                hour < 17 -> "Good afternoon, Ansh"
+                else -> "Good evening, Ansh"
+            }
             textSize = 22f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.parseColor("#0F172A"))
@@ -254,7 +250,6 @@ class MainActivity : AppCompatActivity() {
         greetRow.addView(energyPill)
         mainContainer.addView(greetRow)
 
-        // HOME SCROLL AREA
         homeScroll = ScrollView(this).apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
             isVerticalScrollBarEnabled = false
@@ -264,7 +259,6 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_HORIZONTAL
         }
 
-        // 3. CENTER ANIMATED ALYA ANIME AVATAR
         avatarView = AlyaAvatarView(this).apply {
             val sz = (225 * resources.displayMetrics.density).toInt()
             layoutParams = LinearLayout.LayoutParams(sz, sz).apply {
@@ -278,7 +272,6 @@ class MainActivity : AppCompatActivity() {
         }
         homeBody.addView(avatarView)
 
-        // Live Alya Spoken Subtitle Pill
         replyBubbleText = TextView(this).apply {
             text = "Kya hua Ansh? Aaj kaunsa Jarvis mission karna hai ya bas mujhse baat karni hai?"
             textSize = 14f
@@ -292,7 +285,6 @@ class MainActivity : AppCompatActivity() {
         }
         homeBody.addView(replyBubbleText)
 
-        // 4. THREE QUICK PILLS (Gaane | Padhai | Journal)
         val pillsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -311,7 +303,6 @@ class MainActivity : AppCompatActivity() {
         })
         homeBody.addView(pillsRow)
 
-        // 5. THREE LIVE GLASS CARDS (Mausam | Aaj | Mood)
         val cardsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
@@ -319,7 +310,6 @@ class MainActivity : AppCompatActivity() {
             ).apply { bottomMargin = 12 }
         }
 
-        // Weather Card
         val weatherCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = glassCardDrawable("#B3FFFFFF", 28f)
@@ -354,7 +344,6 @@ class MainActivity : AppCompatActivity() {
         homeScroll.addView(homeBody)
         mainContainer.addView(homeScroll)
 
-        // CHAT HISTORY VIEW
         chatScroll = ScrollView(this).apply {
             visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
@@ -368,7 +357,6 @@ class MainActivity : AppCompatActivity() {
         chatScroll.addView(chatLogText)
         mainContainer.addView(chatScroll)
 
-        // 6. BOTTOM TEXT INPUT BAR
         val inputBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -419,7 +407,6 @@ class MainActivity : AppCompatActivity() {
         inputBar.addView(sendBtn)
         mainContainer.addView(inputBar)
 
-        // 7. FIVE-TAB BOTTOM NAVIGATION
         val navBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -432,7 +419,6 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, CameraVisionActivity::class.java))
         })
 
-        // Center Glowing Blue Mic Button (Tap = Continuous STT | Long-Press = Groq Whisper-Large-V3)
         micFab = ImageButton(this).apply {
             setImageResource(android.R.drawable.ic_btn_speak_now)
             setColorFilter(Color.WHITE)
@@ -479,12 +465,29 @@ class MainActivity : AppCompatActivity() {
         setContentView(outerRainbow)
     }
 
-    // =========================================================
-    // GROQ WHISPER-LARGE-V3 HD VOICE RECORDER
-    // =========================================================
     private fun toggleGroqWhisperRecording() {
         if (isWhisperRecording) {
             stopAndSendGroqWhisper()
             return
         }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestAllJarvisPermissions()
+            return
+        }
+        try {
+            voiceEngine.stopListening()
+            val file = File(cacheDir, "whisper_input.m4a")
+            whisperAudioFile = file
+            @Suppress("DEPRECATION")
+            whisperRecorder = MediaRecorder().apply {
+                setAudioSource(MediaRecorder.AudioSource.MIC)
+                setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                setAudioSamplingRate(16000)
+                setOutputFile(file.absolutePath)
+                prepare()
+                start()
+            }
+            isWhisperRecording = true
+            statusText.text = "🎙️ Groq Whisper Recording... (Tap Mic to send)"
+     
