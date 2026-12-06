@@ -12,12 +12,10 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.widget.*
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -96,8 +94,7 @@ class MainActivity : AppCompatActivity() {
             }
         )
 
-        val savedUri = AlyaBrain.getPrefs(this).getString("custom_avatar_uri", null)
-        avatarView.setCustomAvatarUri(savedUri)
+        avatarView.setCustomAvatarUri(AlyaBrain.getPrefs(this).getString("custom_avatar_uri", null))
 
         lifecycleScope.launch {
             val w = publicTools.getLiveWeather("Patna")
@@ -141,9 +138,7 @@ class MainActivity : AppCompatActivity() {
             perms.add(Manifest.permission.POST_NOTIFICATIONS)
         }
         val missing = perms.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
-        if (missing.isNotEmpty()) {
-            ActivityCompat.requestPermissions(this, missing.toTypedArray(), 101)
-        }
+        if (missing.isNotEmpty()) ActivityCompat.requestPermissions(this, missing.toTypedArray(), 101)
     }
 
     private fun speakSweetly(text: String) {
@@ -155,12 +150,7 @@ class MainActivity : AppCompatActivity() {
         val outerRainbow = FrameLayout(this).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(
-                    Color.parseColor("#FF7EB3"),
-                    Color.parseColor("#7AF5FF"),
-                    Color.parseColor("#B388FF"),
-                    Color.parseColor("#FF8E53")
-                )
+                intArrayOf(Color.parseColor("#FF7EB3"), Color.parseColor("#7AF5FF"), Color.parseColor("#B388FF"), Color.parseColor("#FF8E53"))
             )
             setPadding(10, 10, 10, 10)
         }
@@ -169,102 +159,51 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(
-                    Color.parseColor("#E3F2FD"),
-                    Color.parseColor("#F5F9FF"),
-                    Color.parseColor("#E8EAF6")
-                )
+                intArrayOf(Color.parseColor("#E3F2FD"), Color.parseColor("#F5F9FF"), Color.parseColor("#E8EAF6"))
             ).apply { cornerRadius = 42f }
             setPadding(36, 40, 36, 24)
         }
 
-        val topBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
+        val topBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val menuBtn = TextView(this).apply {
-            text = "☰"
-            textSize = 22f
-            setTextColor(Color.parseColor("#1E293B"))
-            setPadding(8, 8, 24, 8)
-            setOnClickListener { openJarvisQuickToolsDialog() }
+            text = "☰"; textSize = 22f; setTextColor(Color.parseColor("#1E293B")); setPadding(8, 8, 24, 8)
+            setOnClickListener { openJarvisQuickToolsDialog { cmd -> handleUserMessage(cmd) } }
         }
         val appTitle = TextView(this).apply {
-            text = "Alya v2.0"
-            textSize = 22f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#0F172A"))
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            text = "Alya v2.0"; textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#0F172A"))
+            gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val profileBtn = TextView(this).apply {
-            text = "👤"
-            textSize = 22f
-            setPadding(18, 10, 18, 10)
-            background = glassCardDrawable("#FFFFFF", 50f)
-            setOnClickListener { openProfileAndVaultDialog() }
+            text = "👤"; textSize = 22f; setPadding(18, 10, 18, 10); background = glassCardDrawable("#FFFFFF", 50f)
+            setOnClickListener { openProfileAndVaultDialog { pickAvatarLauncher.launch(arrayOf("image/*")) } }
         }
-        topBar.addView(menuBtn)
-        topBar.addView(appTitle)
-        topBar.addView(profileBtn)
+        topBar.addView(menuBtn); topBar.addView(appTitle); topBar.addView(profileBtn)
         mainContainer.addView(topBar)
 
-        val greetRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, 26, 0, 12)
-        }
-        val greetCol = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
+        val greetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 26, 0, 12) }
+        val greetCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         greetingText = TextView(this).apply {
-            text = when {
-                hour < 12 -> "Good morning, Ansh"
-                hour < 17 -> "Good afternoon, Ansh"
-                else -> "Good evening, Ansh"
-            }
-            textSize = 22f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#0F172A"))
+            text = when { hour < 12 -> "Good morning, Ansh"; hour < 17 -> "Good afternoon, Ansh"; else -> "Good evening, Ansh" }
+            textSize = 22f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#0F172A"))
         }
-        statusText = TextView(this).apply {
-            text = "Jarvis Core Ready, Ansh..."
-            textSize = 14f
-            setTextColor(Color.parseColor("#475569"))
-        }
-        greetCol.addView(greetingText)
-        greetCol.addView(statusText)
+        statusText = TextView(this).apply { text = "Jarvis Core Ready, Ansh..."; textSize = 14f; setTextColor(Color.parseColor("#475569")) }
+        greetCol.addView(greetingText); greetCol.addView(statusText)
 
         val energyPill = TextView(this).apply {
-            text = "⚡ Jarvis Mode"
-            textSize = 12f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.parseColor("#1D4ED8"))
-            setPadding(24, 12, 24, 12)
-            background = glassCardDrawable("#DBEAFE", 40f)
-            setOnClickListener { openJarvisQuickToolsDialog() }
+            text = "⚡ Jarvis Mode"; textSize = 12f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#1D4ED8"))
+            setPadding(24, 12, 24, 12); background = glassCardDrawable("#DBEAFE", 40f)
+            setOnClickListener { openJarvisQuickToolsDialog { cmd -> handleUserMessage(cmd) } }
         }
-        greetRow.addView(greetCol)
-        greetRow.addView(energyPill)
+        greetRow.addView(greetCol); greetRow.addView(energyPill)
         mainContainer.addView(greetRow)
 
-        homeScroll = ScrollView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
-            isVerticalScrollBarEnabled = false
-        }
-        val homeBody = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-        }
+        homeScroll = ScrollView(this).apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f); isVerticalScrollBarEnabled = false }
+        val homeBody = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
 
         avatarView = AlyaAvatarView(this).apply {
             val sz = (225 * resources.displayMetrics.density).toInt()
-            layoutParams = LinearLayout.LayoutParams(sz, sz).apply {
-                topMargin = 8
-                bottomMargin = 10
-            }
+            layoutParams = LinearLayout.LayoutParams(sz, sz).apply { topMargin = 8; bottomMargin = 10 }
             setOnClickListener {
                 voiceEngine.isContinuousMode = !voiceEngine.isContinuousMode
                 if (voiceEngine.isContinuousMode) voiceEngine.startListening() else voiceEngine.stopListening()
@@ -274,191 +213,96 @@ class MainActivity : AppCompatActivity() {
 
         replyBubbleText = TextView(this).apply {
             text = "Kya hua Ansh? Aaj kaunsa Jarvis mission karna hai ya bas mujhse baat karni hai?"
-            textSize = 14f
-            setTextColor(Color.parseColor("#1E293B"))
-            gravity = Gravity.CENTER
-            setPadding(28, 18, 28, 18)
-            background = glassCardDrawable("#CCFFFFFF", 32f)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = 18 }
+            textSize = 14f; setTextColor(Color.parseColor("#1E293B")); gravity = Gravity.CENTER
+            setPadding(28, 18, 28, 18); background = glassCardDrawable("#CCFFFFFF", 32f)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 18 }
         }
         homeBody.addView(replyBubbleText)
 
         val pillsRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = 18 }
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 18 }
         }
-        pillsRow.addView(makeQuickPill("🎵 Gaane") {
-            handleUserMessage("Alya, mere mood ke hisaab se koi mast gaana YouTube par chala do")
-        })
-        pillsRow.addView(makeQuickPill("📖 Padhai") {
-            handleUserMessage("Alya, Class 10 CBSE ka ek important formula aur concept samjhao")
-        })
-        pillsRow.addView(makeQuickPill("✏️ Journal") {
-            openAddMemoryDialog()
-        })
+        pillsRow.addView(makeQuickPill("🎵 Gaane") { handleUserMessage("Alya, mere mood ke hisaab se koi mast gaana YouTube par chala do") })
+        pillsRow.addView(makeQuickPill("📖 Padhai") { handleUserMessage("Alya, Class 10 CBSE ka ek important formula aur concept samjhao") })
+        pillsRow.addView(makeQuickPill("✏️ Journal") { openAddMemoryDialog() })
         homeBody.addView(pillsRow)
 
         val cardsRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = 12 }
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 12 }
         }
-
         val weatherCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = glassCardDrawable("#B3FFFFFF", 28f)
-            setPadding(22, 20, 22, 20)
+            orientation = LinearLayout.VERTICAL; background = glassCardDrawable("#B3FFFFFF", 28f); setPadding(22, 20, 22, 20)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = 8 }
             setOnClickListener { handleUserMessage("Patna ka live weather batao") }
         }
         weatherCard.addView(TextView(this).apply { text = "☁️ Mausam"; textSize = 12f; setTextColor(Color.parseColor("#64748B")) })
         weatherValText = TextView(this).apply { text = "26°C"; textSize = 16f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#0F172A")) }
         weatherSubText = TextView(this).apply { text = "Patna • Tap"; textSize = 12f; setTextColor(Color.parseColor("#475569")) }
-        weatherCard.addView(weatherValText)
-        weatherCard.addView(weatherSubText)
+        weatherCard.addView(weatherValText); weatherCard.addView(weatherSubText)
         cardsRow.addView(weatherCard)
 
-        val dateStr = SimpleDateFormat("d EEE, MMM", Locale.ENGLISH).format(Date())
-        cardsRow.addView(makeInfoCard("📅 Aaj", dateStr, "2026"))
+        cardsRow.addView(makeInfoCard("📅 Aaj", SimpleDateFormat("d EEE, MMM", Locale.ENGLISH).format(Date()), "2026"))
 
         val moodCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = glassCardDrawable("#B3FFFFFF", 28f)
-            setPadding(22, 20, 22, 20)
+            orientation = LinearLayout.VERTICAL; background = glassCardDrawable("#B3FFFFFF", 28f); setPadding(22, 20, 22, 20)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = 8 }
         }
         moodCard.addView(TextView(this).apply { text = "😊 Mood"; textSize = 12f; setTextColor(Color.parseColor("#64748B")) })
         moodTitleText = TextView(this).apply { text = "Pyaar..."; textSize = 16f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.parseColor("#0F172A")) }
         moodSubText = TextView(this).apply { text = "Sab badhiya"; textSize = 12f; setTextColor(Color.parseColor("#475569")) }
-        moodCard.addView(moodTitleText)
-        moodCard.addView(moodSubText)
+        moodCard.addView(moodTitleText); moodCard.addView(moodSubText)
         cardsRow.addView(moodCard)
 
         homeBody.addView(cardsRow)
         homeScroll.addView(homeBody)
         mainContainer.addView(homeScroll)
 
-        chatScroll = ScrollView(this).apply {
-            visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
-        }
-        chatLogText = TextView(this).apply {
-            text = "Alya aur Ansh ki baatein yahan dikhengi...\n\n"
-            textSize = 14f
-            setTextColor(Color.parseColor("#1E293B"))
-            setPadding(20, 20, 20, 20)
-        }
+        chatScroll = ScrollView(this).apply { visibility = View.GONE; layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f) }
+        chatLogText = TextView(this).apply { text = "Alya aur Ansh ki baatein yahan dikhengi...\n\n"; textSize = 14f; setTextColor(Color.parseColor("#1E293B")); setPadding(20, 20, 20, 20) }
         chatScroll.addView(chatLogText)
         mainContainer.addView(chatScroll)
 
         val inputBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = glassCardDrawable("#FFFFFF", 50f)
-            setPadding(20, 8, 12, 8)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                topMargin = 8
-                bottomMargin = 14
-            }
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = glassCardDrawable("#FFFFFF", 50f); setPadding(20, 8, 12, 8)
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = 8; bottomMargin = 14 }
         }
-        val attachBtn = TextView(this).apply {
-            text = "📎"
-            textSize = 18f
-            setPadding(8, 8, 14, 8)
-            setOnClickListener { startActivity(Intent(this@MainActivity, CameraVisionActivity::class.java)) }
-        }
+        val attachBtn = TextView(this).apply { text = "📎"; textSize = 18f; setPadding(8, 8, 14, 8); setOnClickListener { startActivity(Intent(this@MainActivity, CameraVisionActivity::class.java)) } }
         inputEditText = EditText(this).apply {
-            hint = "Alya se kuch bhi poochho..."
-            setHintTextColor(Color.parseColor("#94A3B8"))
-            setTextColor(Color.parseColor("#0F172A"))
-            background = null
-            textSize = 14f
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            hint = "Alya se kuch bhi poochho..."; setHintTextColor(Color.parseColor("#94A3B8")); setTextColor(Color.parseColor("#0F172A"))
+            background = null; textSize = 14f; layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val sendBtn = TextView(this).apply {
-            text = "➤"
-            textSize = 18f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#3B82F6"))
-            }
-            val s = (38 * resources.displayMetrics.density).toInt()
-            layoutParams = LinearLayout.LayoutParams(s, s)
-            setOnClickListener {
-                val msg = inputEditText.text.toString().trim()
-                if (msg.isNotEmpty()) {
-                    inputEditText.setText("")
-                    handleUserMessage(msg)
-                }
-            }
+            text = "➤"; textSize = 18f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#3B82F6")) }
+            val s = (38 * resources.displayMetrics.density).toInt(); layoutParams = LinearLayout.LayoutParams(s, s)
+            setOnClickListener { val msg = inputEditText.text.toString().trim(); if (msg.isNotEmpty()) { inputEditText.setText(""); handleUserMessage(msg) } }
         }
-        inputBar.addView(attachBtn)
-        inputBar.addView(inputEditText)
-        inputBar.addView(sendBtn)
+        inputBar.addView(attachBtn); inputBar.addView(inputEditText); inputBar.addView(sendBtn)
         mainContainer.addView(inputBar)
 
-        val navBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        navBar.addView(makeNavTab("🏠", "Home") {
-            homeScroll.visibility = View.VISIBLE
-            chatScroll.visibility = View.GONE
-        })
-        navBar.addView(makeNavTab("📷", "Scan") {
-            startActivity(Intent(this, CameraVisionActivity::class.java))
-        })
+        val navBar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        navBar.addView(makeNavTab("🏠", "Home") { homeScroll.visibility = View.VISIBLE; chatScroll.visibility = View.GONE })
+        navBar.addView(makeNavTab("📷", "Scan") { startActivity(Intent(this, CameraVisionActivity::class.java)) })
 
         micFab = ImageButton(this).apply {
-            setImageResource(android.R.drawable.ic_btn_speak_now)
-            setColorFilter(Color.WHITE)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#2563EB"))
-            }
+            setImageResource(android.R.drawable.ic_btn_speak_now); setColorFilter(Color.WHITE)
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.parseColor("#2563EB")) }
             val fabSize = (60 * resources.displayMetrics.density).toInt()
-            layoutParams = LinearLayout.LayoutParams(fabSize, fabSize).apply {
-                marginStart = 12
-                marginEnd = 12
-            }
+            layoutParams = LinearLayout.LayoutParams(fabSize, fabSize).apply { marginStart = 12; marginEnd = 12 }
             setOnClickListener {
-                if (isWhisperRecording) {
-                    stopAndSendGroqWhisper()
-                } else {
+                if (isWhisperRecording) stopAndSendGroqWhisper()
+                else {
                     voiceEngine.isContinuousMode = !voiceEngine.isContinuousMode
-                    if (voiceEngine.isContinuousMode) {
-                        voiceEngine.startListening()
-                        Toast.makeText(this@MainActivity, "Continuous Voice ON (Hold Mic for Groq Whisper)", Toast.LENGTH_SHORT).show()
-                    } else {
-                        voiceEngine.stopListening()
-                        statusText.text = "Paused"
-                    }
+                    if (voiceEngine.isContinuousMode) voiceEngine.startListening() else { voiceEngine.stopListening(); statusText.text = "Paused" }
                 }
             }
-            setOnLongClickListener {
-                toggleGroqWhisperRecording()
-                true
-            }
+            setOnLongClickListener { toggleGroqWhisperRecording(); true }
         }
         navBar.addView(micFab)
-
-        navBar.addView(makeNavTab("🕒", "Yaadein") {
-            openMemoriesViewerDialog()
-        })
-        navBar.addView(makeNavTab("💬", "Chat") {
-            homeScroll.visibility = View.GONE
-            chatScroll.visibility = View.VISIBLE
-        })
+        navBar.addView(makeNavTab("🕒", "Yaadein") { openMemoriesViewerDialog() })
+        navBar.addView(makeNavTab("💬", "Chat") { homeScroll.visibility = View.GONE; chatScroll.visibility = View.VISIBLE })
 
         mainContainer.addView(navBar)
         outerRainbow.addView(mainContainer)
@@ -466,28 +310,63 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun toggleGroqWhisperRecording() {
-        if (isWhisperRecording) {
-            stopAndSendGroqWhisper()
-            return
-        }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestAllJarvisPermissions()
-            return
-        }
+        if (isWhisperRecording) { stopAndSendGroqWhisper(); return }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { requestAllJarvisPermissions(); return }
         try {
             voiceEngine.stopListening()
             val file = File(cacheDir, "whisper_input.m4a")
             whisperAudioFile = file
             @Suppress("DEPRECATION")
             whisperRecorder = MediaRecorder().apply {
-                setAudioSource(MediaRecorder.AudioSource.MIC)
-                setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-                setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-                setAudioSamplingRate(16000)
-                setOutputFile(file.absolutePath)
-                prepare()
-                start()
+                setAudioSource(MediaRecorder.AudioSource.MIC); setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                setAudioEncoder(MediaRecorder.AudioEncoder.AAC); setAudioSamplingRate(16000)
+                setOutputFile(file.absolutePath); prepare(); start()
             }
             isWhisperRecording = true
-            statusText.text = "🎙️ Groq Whisper Recording... (Tap Mic to send)"
-     
+            statusText.text = "🎙️ Groq Whisper Recording... (Tap Mic)"
+        } catch (e: Exception) {
+            isWhisperRecording = false
+            Toast.makeText(this, "Mic error: ${e.message}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun stopAndSendGroqWhisper() {
+        try { whisperRecorder?.stop(); whisperRecorder?.release() } catch (_: Exception) {}
+        whisperRecorder = null; isWhisperRecording = false
+        val file = whisperAudioFile ?: return
+        statusText.text = "Groq Whisper sun raha hai..."
+        lifecycleScope.launch {
+            val transcript = AlyaBrain.transcribeWithGroqWhisper(this@MainActivity, file)
+            if (!transcript.isNullOrBlank()) handleUserMessage(transcript)
+            else Toast.makeText(this@MainActivity, "Groq key check karo", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun handleUserMessage(userText: String) {
+        lastInteractionTime = System.currentTimeMillis()
+        chatLogText.append("Ansh: $userText\n")
+        statusText.text = "Soch rahi hai..."
+
+        if (userText.contains("yaad rakh", true) || userText.contains("remember", true)) AlyaBrain.addMemory(this, userText)
+
+        if (userText.lowercase().startsWith("calculate ") || userText.lowercase().startsWith("solve ")) {
+            val ans = publicTools.evaluateOfflineMath(userText.substringAfter(" "))
+            replyBubbleText.text = ans; chatLogText.append("Alya: $ans\n\n"); speakSweetly(ans); statusText.text = "Ready hai, Ansh..."
+            return
+        }
+
+        lifecycleScope.launch {
+            val reply = AlyaBrain.askAlya(this@MainActivity, userText, screenContext = MayaAccessibilityService.latestScreenSummary)
+            replyBubbleText.text = reply.spokenText
+            chatLogText.append("Alya [${reply.providerUsed} • ${reply.mood}]: ${reply.spokenText}\n\n")
+            avatarView.currentMood = reply.mood
+            moodTitleText.text = "${reply.mood}..."
+            moodSubText.text = reply.moodSubtitle
+            statusText.text = "Active: ${reply.providerUsed}"
+            speakSweetly(reply.spokenText)
+            executeAlyaAction(reply)
+        }
+    }
+
+    private fun triggerProactiveScreenTalk() {
+        l
